@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Честная гонка для друзей</title>
+<meta name="claude:search" content="Гоночная игра с видом сверху для 2–5 друзей на одном экране. Каждый выбирает неоновую машину, побеждает тот, кто первым выиграет три заезда. Есть бесплатный режим и демо-режим с игровыми монетами.">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:inherit;margin:0}
+html,body{height:100%}
+body{background:radial-gradient(circle at 50% 0,#2a1466,#070418 70%);color:#e8f6ff;font:500 16px 'Exo 2',system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px}
+h1{font-size:26px;font-weight:800;text-shadow:0 0 8px #3df,0 0 24px #3df}
+#msg{min-height:2.8em;text-align:center;display:flex;align-items:center}
+#road{flex:1;min-height:300px;width:100%;max-width:440px;display:flex;background:#0a0b1e;border:2px solid #3df;border-radius:18px;overflow:hidden;box-shadow:0 0 18px #3df8,inset 0 0 30px #f3c4}
+.lane{flex:1;position:relative;border:0;border-right:1px solid #f4c8;padding:0;cursor:pointer;background:repeating-linear-gradient(#0000 0 34px,#3df3 34px 36px)}
+.lane:last-child{border-right:0}
+.lane.sel{background-color:#3df3;box-shadow:inset 0 0 18px #3df}
+.lane:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.go .lane{animation:move .25s linear infinite}
+@keyframes move{to{background-position:0 36px}}
+@media(prefers-reduced-motion:reduce){.go .lane{animation:none}}
+.lane::before{content:"";position:absolute;left:0;right:0;top:20px;height:6px;background:#fff;box-shadow:0 0 12px #fff,0 0 24px #f3c}
+.car{position:absolute;left:50%;bottom:8px;width:44px;height:68px;margin-left:-22px;color:var(--c);filter:drop-shadow(0 0 7px var(--c))}
+.car svg{display:block;width:100%;height:100%}
+.go .car::after{content:"";position:absolute;left:14px;right:14px;top:94%;height:34px;background:linear-gradient(var(--c),#0000);border-radius:8px}
+#start{font:800 20px 'Exo 2',system-ui;padding:14px 56px;border:0;border-radius:40px;background:linear-gradient(90deg,#3df,#f4c);color:#08041a;cursor:pointer;box-shadow:0 0 20px #f4c9}
+#start:disabled{opacity:.4;cursor:default;box-shadow:none}
+#bar{display:flex;gap:6px;width:100%;max-width:440px;align-items:center}
+#bar button{flex:1;font:800 14px 'Exo 2',system-ui;padding:12px 4px;border-radius:30px}
+.mode{background:none;border:2px solid #3df;color:#e8f6ff;cursor:pointer}
+.mode[aria-pressed=true]{background:#3df;color:#08041a}
+.mode:disabled{opacity:.4}
+#bet{display:flex;gap:8px}
+#bet[hidden]{display:none}
+select{font:inherit;padding:4px 10px;border-radius:8px}
+.tag{position:absolute;top:44px;left:0;right:0;text-align:center;font-size:12px;color:#fff}
+#end[hidden]{display:none!important}
+#bonus[hidden]{display:none!important}
+#vip[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h1 style="font-size:20px;text-align:center;padding:0 36px">Игра ZHC + OKDEX: подарки от Деда Мороза</h1>
+<div id="rule" hidden style="font-size:14px;text-align:center;max-width:440px">Подарок: 10 ZHC (демо). После задания победитель, чтобы получить подарок, должен вступить в Telegram-группу и отправить там: «Меня пригласил Андрей @NOVMIR2077»</div>
+<div id="info">Бесплатная игра до 3 побед</div>
+<div id="msg" role="status">Друзья, выберите машины (от 2 до 5)</div>
+<div id="road"></div>
+<div id="bar"><button class="mode" id="free" aria-pressed="true">Играть с ИИ</button><button id="start" disabled>Старт</button><button class="mode" id="paid" aria-pressed="false">Инвестировать в человека</button></div>
+<button id="task" hidden style="font:800 16px 'Exo 2',system-ui;padding:10px 28px;border:0;border-radius:30px;background:#ffe14d;color:#08041a;cursor:pointer"></button>
+<div id="end" hidden style="display:flex;gap:10px"><button class="mode" id="cont" style="font:800 15px 'Exo 2';padding:10px 20px;border-radius:30px">Продолжить</button><button class="mode" id="menu" style="font:800 15px 'Exo 2';padding:10px 20px;border-radius:30px">Вернуться в меню</button></div>
+<a id="gift" hidden href="https://t.me/Space33388889999" target="_blank" rel="noopener" style="font-weight:800;padding:10px 28px;border-radius:30px;background:#ffe14d;color:#08041a;text-decoration:none">🎁 Получить подарок</a>
+<div id="rule2" hidden style="font-size:14px;text-align:center">Групповая игра: каждый, кто наберёт 50 ZHC и выполнит задание №2, получит 125 ZHC (демо)</div>
+<div id="bonus" hidden style="display:flex;gap:10px;align-items:center;text-align:center;font-size:14px"><span id="bonusText"></span><a id="quest" href="https://t.me/NOVMIR2077" target="_blank" rel="noopener" style="font-weight:800;padding:10px 20px;border-radius:30px;background:#3df;color:#08041a;text-decoration:none">Выполнить</a></div>
+<div id="vip" hidden style="display:flex;gap:10px;align-items:center;text-align:center;font-weight:800;color:#ffe14d"><span id="vipText"></span><a id="send" href="https://t.me/novmir2077" target="_blank" rel="noopener" style="padding:10px 20px;border-radius:30px;background:#ffe14d;color:#08041a;text-decoration:none">Отправить</a></div>
+<script>
+const names=['Красная','Синяя','Жёлтая','Белая','Розовая'];
+const colors=['#ff4757','#2ee6ff','#ffe14d','#f4f4ff','#ff5ad1'];
+const $=id=>document.getElementById(id);
+const bank=[0,0,0,0,0];
+const tasks=['позвони маме или папе','позвони близкому человеку и пожелай хорошего дня','отправь другу подарок','сделай 10 приседаний','напиши благодарность учителю или наставнику','скажи комплимент каждому игроку','обними того, кто рядом, если он не против','выпей стакан воды','сделай 5-минутную зарядку','пройди 1000 шагов','наведи порядок на столе','вынеси мусор','помой посуду','приготовь чай для близкого человека','напиши другу, с которым давно не общался','позвони бабушке, дедушке или старшему родственнику','расскажи смешную историю','спой куплет любимой песни','станцуй 30 секунд','нарисуй своего друга за 1 минуту','прочитай 5 страниц книги','выучи 5 новых иностранных слов','запиши 3 вещи, за которые ты благодарен','напиши свою цель на неделю','убери телефон на 30 минут','сделай растяжку 3 минуты','постой на одной ноге 30 секунд','сделай 20 хлопков над головой','полей растения','помоги кому-нибудь дома','отдай ненужную вещь тому, кому она пригодится','отправь близким старое общее фото','предложи другу встретиться на этой неделе','проветри комнату','заправь кровать','подыши спокойно 1 минуту','пройдись 10 минут на свежем воздухе','расскажи друзьям о своей мечте','поблагодари маму или папу','сделай доброе дело и расскажи о нём'];
+let gbank=[0,0,0,0,0],gchamp=[],got=[],gvip=[],bonus=null;
+try{const d=JSON.parse(localStorage.getItem('race-group'));if(d){gbank=d.gbank;got=d.got||[];gvip=d.gvip||[];gchamp=d.gchamp||[]}}catch(e){}
+const save=()=>{try{localStorage.setItem('race-group',JSON.stringify({gbank,got,gchamp,gvip}))}catch(e){}};
+let champ=false;
+try{champ=localStorage.getItem('race-champ')==='1'}catch(e){}
+let n=0,rewarded=false,pending=null,paid=false,running=false,playing=false,team=[],wins=[0,0,0,0,0],pos=[0,0,0,0,0],speed;
+
+const out=i=>gbank[i]>=250;
+const solo=()=>paid&&team.length===1;
+const need=()=>!paid||gbank.some(x=>x>=250)?1:2;
+const lanes=names.map((n,i)=>{
+  const b=document.createElement('button');
+  b.className='lane';
+  b.setAttribute('aria-label',n+' машина');
+  b.innerHTML=`<span class="tag"></span><div class="car" style="--c:${colors[i]}"><svg viewBox="0 0 44 68" aria-hidden="true"><path fill="#111" stroke="currentColor" d="M2 13h7v14H2zM35 13h7v14h-7zM1 43h8v18H1zM35 43h8v18h-8z"/><path fill="currentColor" d="M22 1C29 6 33 18 34 30L38 58 33 66H11L6 58 10 30C11 18 15 6 22 1Z"/><path fill="#08122b" d="M22 20c6 3 8 12 7 21H15c-1-9 1-18 7-21Z"/><path fill="#fff" d="M11 62h22v2H11z"/></svg></div>`;
+  b.onclick=()=>{
+    if(playing||(paid&&out(i)))return;
+    team=!paid?[i]:team.includes(i)?team.filter(x=>x!==i):[...team,i];
+    draw();
+  };
+  $('road').append(b);
+  return b;
+});
+
+function place(){
+  lanes.forEach((l,i)=>l.lastChild.style.bottom=8+pos[i]*(l.clientHeight-134)+'px');
+}
+function draw(){
+  if(paid&&!running&&!pending)team=team.filter(i=>!out(i));
+  lanes.forEach((l,i)=>{
+    const on=team.includes(i);
+    l.classList.toggle('sel',on);
+    l.setAttribute('aria-pressed',on);
+    l.firstChild.innerHTML=(on?'★ '+wins[i]+'/3':'')+(on&&(paid?gbank:bank)[i]?'<br>'+(paid?gbank:bank)[i]+' ZHC':'');
+  });
+  $('rule').hidden=false;
+  $('rule2').hidden=!paid;
+  const next=gbank.findIndex((v,k)=>v>=50&&!got[k]);
+  bonus=next<0?null:next;
+  $('bonus').hidden=bonus===null;
+  const v=paid?gbank.findIndex((x,k)=>x>=250&&!gvip[k]):-1;
+  lanes.forEach((l,i)=>l.lastChild.style.display=paid&&out(i)&&!(playing&&solo())?'none':'');
+  $('vip').hidden=v<0;
+  if(v>=0)$('vipText').textContent='VIP-задание, '+names[v].toLowerCase()+' машина: отправь слово VIP @novmir2077';
+  if(bonus!==null)$('bonusText').textContent=names[bonus]+' машина, задание №2: отправь @NOVMIR2077 «Хочу подарок 125 ZHC»';
+  $('info').textContent=paid?solo()?'Последний игрок против ИИ: набери 250 ZHC':'Игра до 3 побед на подарок':'Один игрок против ИИ: до 3 побед';
+  $('start').disabled=running||!!pending||rewarded||(!playing&&team.length<need())||!team.length;
+  $('start').textContent=playing?rewarded?'Финиш':'Заезд':'Старт';
+  $('end').hidden=!!pending||!rewarded;
+  $('free').disabled=$('paid').disabled=playing||!!pending;
+  $('task').hidden=!pending||pending.done;
+  $('gift').hidden=!pending||!pending.done;
+  if(pending)$('task').textContent='Задание выполнено';
+  $('free').setAttribute('aria-pressed',!paid);
+  $('paid').setAttribute('aria-pressed',paid);
+  place();
+}
+const hint=()=>paid?'Друзья, выберите машины (от 2 до 5)':'Выбери одну машину и жми «Старт»';
+function restart(){
+  playing=rewarded=false;n=0;team=[];wins=[0,0,0,0,0];pos=[0,0,0,0,0];
+  $('msg').textContent=hint();
+  draw();
+}
+$('free').onclick=()=>{paid=false;restart()};
+$('paid').onclick=()=>{paid=true;restart()};
+
+$('start').onclick=()=>{
+  if(running||pending||rewarded||!team.length||(!playing&&team.length<need()))return;
+  playing=running=true;
+  const racers=paid&&!solo()?team:[0,1,2,3,4];
+  pos=[0,0,0,0,0];
+  draw();
+  $('road').classList.add('go');
+  $('msg').textContent='Поехали!';
+  let last=performance.now(),timer=0;
+  requestAnimationFrame(function step(now){
+    const dt=Math.min(Math.max(now-last,0)/1000,.05);
+    last=now;
+    timer-=dt;
+    if(timer<=0){speed=names.map(()=>.1+Math.random()*.18);timer=.5}
+    let w=-1,best=Infinity;
+    racers.forEach(i=>{
+      const t=(1-pos[i])/speed[i];
+      if(t<=dt&&t<best){best=t;w=i}
+    });
+    racers.forEach(i=>pos[i]=Math.min(1,pos[i]+speed[i]*(w<0?dt:best)));
+    place();
+    if(w<0)requestAnimationFrame(step);
+    else finish(w);
+  });
+};
+
+function finish(w){
+  running=false;
+  $('road').classList.remove('go');
+  wins[w]++;
+  n++;
+  let text='Заезд '+n+''+': первой пришла '+names[w].toLowerCase()+' машина.';
+  if(!rewarded&&wins[w]===3){
+    rewarded=true;
+    if(!paid&&champ&&w===team[0]){
+      $('msg').textContent='🏆 Ты уже победитель, нажми «Продолжить»';
+      draw();
+      return;
+    }
+    pending={w,done:false,lost:(!paid||solo())&&w!==team[0]};
+    const task=tasks[Math.floor(Math.random()*tasks.length)];
+    if(paid&&!solo()){
+      const low=Math.min(...team.map(i=>wins[i]));
+      const lose=team.filter(i=>wins[i]===low);
+      const l=lose[Math.floor(Math.random()*lose.length)];
+      text+=' 🏆 Победа! Проиграла '+names[l].toLowerCase()+' машина, задание: '+task+'.';
+    }else text+=pending.lost?' ИИ победил. Твоё задание: '+task+'.':' 🏆 Ты победил! Твоё задание: '+task+'.';
+  }else setTimeout(()=>$('start').onclick(),1500);
+  $('msg').textContent=text;
+  draw();
+}
+$('cont').onclick=()=>{
+  n=0;rewarded=false;wins=[0,0,0,0,0];
+  draw();
+  if(team.length<need())return restart();
+  $('start').onclick();
+};
+$('menu').onclick=restart;
+$('task').onclick=()=>{
+  if(pending.lost){
+    pending=null;
+    $('msg').textContent='Задание выполнено! Можно продолжать';
+    draw();
+    return;
+  }
+  pending.done=true;
+  if(paid&&gchamp[pending.w]){
+    const w=pending.w;
+    gbank[w]+=10;
+    save();
+    pending=null;
+    $('msg').textContent='🏆 '+names[w]+' машина, ты уже победитель: +10 ZHC. Нажми «Продолжить»';
+    draw();
+    return;
+  }
+  if(!paid){champ=true;try{localStorage.setItem('race-champ','1')}catch(e){}}
+  $('msg').textContent='Отлично! Жми «Получить подарок» и отправь в группе фразу «Меня пригласил Андрей @NOVMIR2077»';
+  draw();
+};
+$('gift').onclick=()=>{
+  const w=pending.w;
+  (paid?gbank:bank)[w]+=10;
+  if(paid)gchamp[w]=true;
+  save();
+  pending=null;
+  try{navigator.clipboard.writeText('Меня пригласил Андрей @NOVMIR2077').catch(()=>{})}catch(e){}
+  $('msg').textContent=names[w]+' машина получает 10 ZHC (демо). Отправь в группе: «Меня пригласил Андрей @NOVMIR2077»';
+  draw();
+};
+$('quest').onclick=()=>{
+  gbank[bonus]+=125;
+  got[bonus]=true;
+  $('msg').textContent=names[bonus]+' машина получает 125 ZHC (демо). Отправь @NOVMIR2077: «Хочу подарок 125 ZHC»';
+  bonus=null;
+  save();
+  try{navigator.clipboard.writeText('Хочу подарок 125 ZHC').catch(()=>{})}catch(e){}
+  draw();
+};
+$('send').onclick=()=>{
+  const v=gbank.findIndex((x,k)=>x>=250&&!gvip[k]);
+  gvip[v]=true;
+  save();
+  try{navigator.clipboard.writeText('VIP').catch(()=>{})}catch(e){}
+  $('msg').textContent='Отправь @novmir2077 слово VIP. '+names[v]+' машина прошла VIP и остаётся скрытой. Остальные играют дальше!';
+  draw();
+};
+addEventListener('resize',place);
+draw();
+$('msg').textContent=hint();
+</script>
+<style>
+#sea{position:relative;flex-shrink:0;width:100%;max-width:440px;height:130px;border-radius:18px;overflow:hidden;background:linear-gradient(#070b2e,#3b2a8c 40%,#ff6ea9 55%,#0b4f8a 56%,#041634);box-shadow:0 0 18px #3df8}
+#sea b{position:absolute;top:8px;left:0;right:0;text-align:center;font-size:18px;text-shadow:0 2px 6px #000}
+#sea span{position:absolute;bottom:14px;left:-180px;line-height:0;animation:sail 12s linear infinite}
+#sea i{position:absolute;left:0;right:0;bottom:0;height:26px;background:radial-gradient(circle at 12px -6px,#0000 16px,#3df8 17px,#0000 20px) 0 0/24px 26px}
+@keyframes sail{to{left:100%}}
+@media(prefers-reduced-motion:reduce){#sea span{animation:none;left:40%}}
+</style>
+<div id="sea"><b>Круиз на лайнере 2027</b><span aria-hidden="true"><svg width="170" height="62" viewBox="0 0 170 62"><defs><linearGradient id="hl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#b9cbe6"/></linearGradient></defs><path fill="#10163a" d="M70 16L78 3h16l-4 13z"/><path fill="#3df" d="M76 7h15l-1 3H74z"/><path fill="url(#hl)" d="M34 16h72q14 1 24 11H26zM18 27h112q12 2 20 11H12zM2 38h166q-10 14-24 20H16Q6 52 2 38z"/><path fill="none" stroke="#14325c" stroke-width="4" d="M38 21.500h78M30 32.500h106"/><path fill="none" stroke="#fff" stroke-width="1" stroke-dasharray="1 7" d="M38 21.500h78M30 32.500h106"/><path fill="none" stroke="#10163a" stroke-width="6" d="M10 52h142"/><path fill="none" stroke="#3df" stroke-width="2" d="M7 45h153"/></svg></span><i></i></div>
+<button id="lock" disabled style="font:800 14px 'Exo 2',system-ui;padding:10px 20px;border-radius:30px;border:2px dashed #ff5ad1;background:none;color:#e8f6ff;opacity:.7">🔒 Город OKей откроется после заданий на 125 ZHC и VIP (игра с друзьями)</button>
+<div id="trip" hidden style="text-align:center;font-size:14px">🛳 <b>Задание №3.</b> Все задания выполнены: у тебя есть возможность получить бесплатную путёвку на круизный лайнер в 2027 году. Круиз 2027 года есть в дорожной карте, условия уточняй у @NOVMIR2077.<br><a href="https://explore.arrival.space/space/47883108_5432" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;font-weight:800;padding:10px 24px;border-radius:30px;background:#ff5ad1;color:#08041a;text-decoration:none">Город OKей</a></div>
+<details open style="width:100%;max-width:440px;font-size:14px;line-height:1.45"><summary style="font-weight:800;cursor:pointer">Правила игры</summary>
+<p><b>С друзьями («Инвестировать в человека»).</b> От 2 до 5 игроков выбирают машины. Матч идёт до 3 побед. Игрок с наименьшим числом побед выполняет задание, победитель получает 10 ZHC. В первый раз для этого он вступает в Telegram-группу и пишет: «Меня пригласил Андрей @NOVMIR2077».</p>
+<p><b>С ИИ.</b> Одна машина против четырёх, до 3 побед. Первая победа: задание и подарок 10 ZHC, дальше просто «Продолжить». Если победил ИИ, игрок выполняет задание.</p>
+<p><b>Подарки в игре с друзьями.</b> 50 ZHC: напиши @NOVMIR2077 «Хочу подарок 125 ZHC». 250 ZHC: отправь слово VIP, машина уходит с трассы. Последний игрок добирает 250 в гонке с ИИ. После обоих заданий открывается задание №3: круиз 2027 и Город OKей.</p>
+<p><b>Подарки гарантирует организатор @NOVMIR2077.</b> Счёт в игре ведёт учёт, монеты организатор переводит сам. Круиз запланирован в дорожной карте на 2027 год.</p>
+</details>
+<div style="width:100%;max-width:440px;text-align:center;padding:16px;border:2px solid #ffe14d;border-radius:18px;box-shadow:0 0 16px #ffe14d66">
+<div style="font-weight:800;font-size:22px;color:#ffe14d">✨ Успех зависит только от вас! ✨</div>
+<p>Нас уже <b>16 000</b> в Telegram. Стань частью команды: играй, побеждай и зови друзей 🚀</p>
+<button id="lock2" disabled style="font:800 14px 'Exo 2',system-ui;padding:10px 20px;border-radius:30px;border:2px dashed #ffe14d;background:none;color:#e8f6ff;opacity:.7">🔒 Присоединиться откроется после заданий</button>
+<a id="join" hidden href="https://t.me/Space33388889999" target="_blank" rel="noopener" style="display:inline-block;font-weight:800;padding:10px 24px;border-radius:30px;background:#ffe14d;color:#08041a;text-decoration:none">Присоединиться</a>
+</div>
+<button id="sound" aria-label="Музыка" style="position:fixed;right:10px;top:calc(8px + env(safe-area-inset-top,0px));font-size:22px;background:none;border:0;cursor:pointer;z-index:9">🔊</button>
+<script>
+let ac=null,muted=false,step=0,owed=0;
+function tone(f,len,type,vol){
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+  o.type=type;o.frequency.value=f;
+  g.gain.setValueAtTime(vol,t);
+  g.gain.exponentialRampToValueAtTime(.001,t+len);
+  o.connect(g).connect(ac.destination);
+  o.start(t);o.stop(t+len);
+}
+function music(){
+  if(ac)return;
+  try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}
+  const mel=[440,523,659,784,659,523,587,494,392,494,587,784,698,587,523,494];
+  setInterval(()=>{
+    if(muted||document.hidden)return;
+    tone(mel[step%16],.16,'square',.03);
+    if(step%4===0)tone([110,98,87,98][(step>>2)%4],.5,'triangle',.12);
+    step++;
+  },180);
+}
+addEventListener('click',()=>{music();if(ac)ac.resume()},true);
+$('sound').onclick=()=>{muted=!muted;$('sound').textContent=muted?'🔇':'🔊'};
+
+function coins(count){
+  for(let i=0;i<count;i++){
+    const c=document.createElement('div');
+    c.textContent='🪙';
+    c.style.cssText='position:fixed;left:50%;top:45%;font-size:28px;pointer-events:none;z-index:20';
+    document.body.append(c);
+    const a=Math.random()*6.28,r=80+Math.random()*220,x=Math.cos(a)*r,y=Math.sin(a)*r;
+    if(!c.animate){c.remove();continue}
+    c.animate([{transform:'translate(0,0) scale(.3)',opacity:1},{transform:`translate(${x}px,${y}px) scale(1.2)`,opacity:1,offset:.5},{transform:`translate(${x}px,${y+260}px) rotate(540deg)`,opacity:0}],{duration:1400+Math.random()*800,easing:'ease-out',fill:'forwards'}).onfinish=()=>c.remove();
+  }
+  if(ac&&!muted)[784,988,1175,1568].forEach((f,i)=>setTimeout(()=>tone(f,.25,'square',.06),i*90));
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&owed){coins(owed);owed=0}});
+
+function santa(){
+  const show=(text,css,frames,ms,id)=>{
+    const e=document.createElement('div');
+    e.textContent=text;
+    e.setAttribute('aria-hidden','true');
+    e.style.cssText='position:fixed;pointer-events:none;z-index:19;white-space:nowrap;'+css;
+    if(id){$(id)?.remove();e.id=id}
+    document.body.append(e);
+    if(e.animate){const a=e.animate(frames,{duration:ms,fill:'forwards'});if(!id)a.onfinish=()=>e.remove()}
+    else{e.style.transform=frames[frames.length-1].transform;if(!id)setTimeout(()=>e.remove(),ms)}
+  };
+  show('🎁🎅🎁','left:50%;top:28%;font-size:64px',[
+    {transform:'translateX(-50%) scale(0)'},
+    {transform:'translateX(-50%) scale(1.15)',offset:.7},
+    {transform:'translateX(-50%) scale(1)'}],600,'santa');
+  show('🐐','left:0;bottom:calc(8px + env(safe-area-inset-bottom,0px));font-size:52px',[
+    {transform:'translate(-80px,0) scaleX(-1)'},
+    ...[1,2,3,4,5,6,7].map(k=>({transform:`translate(${innerWidth*k/8}px,${k%2?-24:0}px) scaleX(-1)`})),
+    {transform:`translate(${innerWidth+80}px,0) scaleX(-1)`}],3200);
+}
+let wasWin=false;
+let prev=[...bank,...gbank];
+const baseDraw=draw;
+draw=function(){
+  baseDraw();
+  $('trip').hidden=!got.some((g,i)=>g&&gvip[i]);
+  $('lock').hidden=!$('trip').hidden;
+  $('join').hidden=$('trip').hidden;
+  $('join').style.display=$('trip').hidden?'none':'inline-block';
+  $('lock2').hidden=!$('trip').hidden;
+  if(rewarded&&!wasWin&&!(pending&&pending.lost))santa();
+  wasWin=rewarded;
+  if(!rewarded)$('santa')?.remove();
+  const now=[...bank,...gbank];
+  let size=0;
+  now.forEach((x,i)=>{
+    if(x>prev[i])size=Math.max(size,(prev[i]<250&&x>=250)?120:(prev[i]<50&&x>=50)?80:40);
+  });
+  prev=now;
+  if(size){owed=size;coins(size);setTimeout(()=>{if(!document.hidden)owed=0},1500)}
+};
+draw();
+</script>
+</body>
+</html>
